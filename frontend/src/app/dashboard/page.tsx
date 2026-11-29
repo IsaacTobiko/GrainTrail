@@ -37,7 +37,7 @@ export default function DashboardPage() {
 
   function logout() {
     localStorage.removeItem("token");
-    router.replace("/auth");
+    window.location.href = "/auth";
   }
 
   if (!user) return <p className="p-8 text-muted">Loading...</p>;

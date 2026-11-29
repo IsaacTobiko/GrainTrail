@@ -33,6 +33,7 @@ export default function OtpStep({ phone, mode, onBack, onVerified }: Props) {
       }
       localStorage.setItem("token", res.access_token);
       router.push("/dashboard");
+      setLoading(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong");
       setLoading(false);
