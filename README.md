@@ -8,7 +8,26 @@ GrainTrail is a deal tracker for maize brokers and buyers at the Kenya and Tanza
 
 At border yards, maize moves fast and on trust. A load stopped over moisture, missing papers or overloading can wipe out a broker's whole margin. Buyers wait for hours without knowing where their truck is. Payments and quality disputes are settled by phone call and memory. GrainTrail gives every deal one shared record that all sides can trust.
 
+## Status
+
+Work in progress. It runs locally and is not hosted.
+
+Built:
+
+- Phone number and OTP login, with limits on code requests and wrong guesses
+- Roles: broker, buyer, seller, transporter
+- Deals with stages: negotiating, agreed, in transit, delivered, paid, cancelled
+- Brokers add a seller or buyer to a deal by phone number
+- Loads (trucks) on a deal, with the full status flow and a driver assigned by phone number
+- Stopped loads with a reason and estimated cost
+- A broker dashboard, a transporter dashboard and a deal page
+- Automated tests for auth, deals and loads
+
+Not built yet: moisture readings, documents, payments, ID checks, ratings, the AI features and USSD.
+
 ## What it does
+
+This is the full plan. See Status above for what is built.
 
 **Deals**
 
@@ -88,13 +107,20 @@ This is a portfolio project, so some parts are faked on purpose:
 
 ## Security
 
-- OTP rate limits and short lived JWTs in httpOnly cookies
-- Role checks on every endpoint
+In place:
+
+- OTP rate limits: 3 codes per number per 10 minutes, and 5 wrong guesses per code
+- Short lived JWTs (30 minutes)
+- Role checks on deals and loads
 - Pydantic validation on all input
+- Secrets kept in environment files, never committed
+
+Planned:
+
+- JWTs in httpOnly cookies (they are in localStorage today)
 - Audit log for sensitive actions
 - Private encrypted storage for identity images, deleted after verification
 - Consent screen before any ID or selfie capture
-- Secrets kept in environment files, never committed
 
 ## Project structure
 
@@ -108,20 +134,61 @@ Full design: [docs/DESIGN.md](docs/DESIGN.md)
 
 ## Run locally
 
+You need Python 3.12 or newer, Node.js 20 or newer, and PostgreSQL 16 or newer.
+
+Create the database:
+
 ```bash
-git clone git@github.com:IsaacTobiko/GrainTrail.git
-cd GrainTrail
-cp backend/.env.example backend/.env
-docker compose up --build
+sudo -u postgres psql -c "CREATE USER graintrail WITH PASSWORD 'graintrail';"
+sudo -u postgres psql -c "CREATE DATABASE graintrail OWNER graintrail;"
 ```
 
-Frontend runs on http://localhost:3000 and the API docs on http://localhost:8000/docs.
+Backend:
+
+```bash
+git clone git@github.com:IsaacTobiko/GrainTrail.git
+cd GrainTrail/backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+Create `backend/.env`:
+
+```
+DATABASE_URL=postgresql+psycopg://graintrail:graintrail@localhost:5432/graintrail
+SECRET_KEY=replace-with-a-long-random-string
+```
+
+Then run the migrations and start the API:
+
+```bash
+alembic upgrade head
+uvicorn app.main:app --reload
+```
+
+Frontend, in a second terminal:
+
+```bash
+cd frontend
+echo "NEXT_PUBLIC_API_URL=http://localhost:8000" > .env.local
+npm install
+npm run dev
+```
+
+The app runs on http://localhost:3000 and the API docs on http://localhost:8000/docs.
+
+Login codes are not sent as SMS yet. They print in the terminal where the API runs.
 
 ## Tests
 
+Tests use a separate database:
+
 ```bash
+sudo -u postgres psql -c "CREATE DATABASE graintrail_test OWNER graintrail;"
 cd backend
-pytest
+source .venv/bin/activate
+pytest -q
 ```
 
 ## Author
