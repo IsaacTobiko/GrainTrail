@@ -46,8 +46,19 @@ def test_me_rejects_a_bad_token(client):
     assert res.status_code == 401
 
 
-def test_me_returns_the_user(client, register):
-    headers = register(BROKER, "broker")
-    res = client.get("/auth/me", headers=headers)
+def test_me_rejects_a_missing_cookie(client):
+    assert client.get("/auth/me").status_code == 401
+
+
+def test_me_returns_the_user(register):
+    broker = register(BROKER, "broker")
+    res = broker.get("/auth/me")
     assert res.status_code == 200
     assert res.json()["role"] == "broker"
+
+
+def test_logout_clears_the_cookie(register):
+    broker = register(BROKER, "broker")
+    assert broker.get("/auth/me").status_code == 200
+    broker.post("/auth/logout")
+    assert broker.get("/auth/me").status_code == 401

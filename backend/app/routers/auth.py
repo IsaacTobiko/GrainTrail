@@ -1,7 +1,7 @@
 import hmac
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -13,6 +13,16 @@ from app.security import create_access_token, generate_code, hash_code
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
+def set_login_cookie(response: Response, user_id: str) -> None:
+    response.set_cookie(
+        key="access_token",
+        value=create_access_token(user_id),
+        httponly=True,
+        samesite="lax",
+        secure=False,
+        max_age=60 * 30,
+        path="/",
+    )
 
 def send_otp(db: Session, phone: str) -> None:
     window = datetime.now(timezone.utc) - timedelta(minutes=10)
@@ -64,7 +74,7 @@ def login(data: PhoneIn, db: Session = Depends(get_db)):
 
 
 @router.post("/verify-otp", response_model=TokenOut)
-def verify_otp(data: VerifyIn, db: Session = Depends(get_db)):
+def verify_otp(data: VerifyIn, response: Response, db: Session = Depends(get_db)):
     now = datetime.now(timezone.utc)
     otp = db.scalar(
         select(Otp)
@@ -83,9 +93,15 @@ def verify_otp(data: VerifyIn, db: Session = Depends(get_db)):
     user = db.scalar(select(User).where(User.phone == data.phone))
     user.is_verified = True
     db.commit()
-    return TokenOut(access_token=create_access_token(str(user.id)))
+    set_login_cookie(response, str(user.id))
+    return TokenOut(access_token="")
 
 
 @router.get("/me", response_model=UserOut)
 def me(user: User = Depends(get_current_user)):
     return user
+
+@router.post("/logout")
+def logout(response: Response):
+    response.delete_cookie("access_token", path="/")
+    return {"message": "Logged out"}

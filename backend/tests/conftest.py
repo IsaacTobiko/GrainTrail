@@ -36,8 +36,9 @@ def client(monkeypatch):
 @pytest.fixture()
 def register(client):
     def _register(phone, role):
-        client.post("/auth/signup", json={"first_name": "Test", "last_name": "User", "phone": phone, "role": role})
-        res = client.post("/auth/verify-otp", json={"phone": phone, "code": "123456"})
-        return {"Authorization": f"Bearer {res.json()['access_token']}"}
+        user_client = TestClient(app)
+        user_client.post("/auth/signup", json={"first_name": "Test", "last_name": "User", "phone": phone, "role": role})
+        user_client.post("/auth/verify-otp", json={"phone": phone, "code": "123456"})
+        return user_client
 
     return _register
