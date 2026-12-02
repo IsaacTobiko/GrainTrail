@@ -111,13 +111,14 @@ In place:
 
 - OTP rate limits: 3 codes per number per 10 minutes, and 5 wrong guesses per code
 - Short lived JWTs (30 minutes)
+- JWTs in httpOnly cookies
+- Cookie is `secure=False` for localhost. Set it to `True` over HTTPS.
 - Role checks on deals and loads
 - Pydantic validation on all input
 - Secrets kept in environment files, never committed
 
 Planned:
 
-- JWTs in httpOnly cookies (they are in localStorage today)
 - Audit log for sensitive actions
 - Private encrypted storage for identity images, deleted after verification
 - Consent screen before any ID or selfie capture
