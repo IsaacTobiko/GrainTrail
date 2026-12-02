@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { get, patch } from "../lib/api";
 import type { Deal, DealStatus, User } from "../lib/types";
 import PartiesPanel from "./PartiesPanel";
@@ -41,22 +40,13 @@ const kes = new Intl.NumberFormat("en-KE", {
 });
 
 export default function DealView({ id }: { id: string }) {
-  const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
   const [deal, setDeal] = useState<Deal | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
-    if (!token) {
-      router.replace("/auth");
-      return;
-    }
-    Promise.all([
-      get<User>("/auth/me", token),
-      get<Deal>(`/deals/${id}`, token),
-    ])
+    Promise.all([get<User>("/auth/me"), get<Deal>(`/deals/${id}`)])
       .then(([u, d]) => {
         setUser(u);
         setDeal(d);
@@ -66,17 +56,15 @@ export default function DealView({ id }: { id: string }) {
           setError("Deal not found");
           return;
         }
-        localStorage.removeItem("token");
-        router.replace("/auth");
+        window.location.href = "/auth";
       });
-  }, [id, router]);
+  }, [id]);
 
   async function move(status: DealStatus) {
-    const token = localStorage.getItem("token") ?? "";
     setBusy(true);
     setError("");
     try {
-      setDeal(await patch<Deal>(`/deals/${id}/status`, { status }, token));
+      setDeal(await patch<Deal>(`/deals/${id}/status`, { status }));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong");
     } finally {

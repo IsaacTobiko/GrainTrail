@@ -24,8 +24,7 @@ export default function LoadsPanel({
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    const token = localStorage.getItem("token") ?? "";
-    get<Load[]>(`/deals/${dealId}/loads`, token)
+    get<Load[]>(`/deals/${dealId}/loads`)
       .then(setLoads)
       .catch(() => setError("Could not load the trucks"));
   }, [dealId]);
@@ -41,15 +40,11 @@ export default function LoadsPanel({
     const data = new FormData(form);
     const driver = String(data.get("transporter_phone") ?? "").trim();
     try {
-      const load = await post<Load>(
-        `/deals/${dealId}/loads`,
-        {
-          plate_number: data.get("plate_number"),
-          bags: Number(data.get("bags")),
-          ...(driver ? { transporter_phone: driver } : {}),
-        },
-        localStorage.getItem("token") ?? "",
-      );
+      const load = await post<Load>(`/deals/${dealId}/loads`, {
+        plate_number: data.get("plate_number"),
+        bags: Number(data.get("bags")),
+        ...(driver ? { transporter_phone: driver } : {}),
+      });
       setLoads((prev) => [...prev, load]);
       form.reset();
     } catch (e) {

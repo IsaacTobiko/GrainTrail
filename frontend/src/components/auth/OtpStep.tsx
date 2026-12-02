@@ -23,15 +23,11 @@ export default function OtpStep({ phone, mode, onBack, onVerified }: Props) {
     setLoading(true);
     const code = String(new FormData(event.currentTarget).get("code"));
     try {
-      const res = await post<{ access_token: string }>("/auth/verify-otp", {
-        phone,
-        code,
-      });
+      await post("/auth/verify-otp", { phone, code });
       if (mode === "signup") {
         onVerified?.();
         return;
       }
-      localStorage.setItem("token", res.access_token);
       router.push("/dashboard");
       setLoading(false);
     } catch (e) {

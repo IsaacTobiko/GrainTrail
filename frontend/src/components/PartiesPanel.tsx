@@ -38,11 +38,10 @@ export default function PartiesPanel({ deal, isBroker, onUpdated }: Props) {
       String(data.get("phone")),
     );
     try {
-      const updated = await post<Deal>(
-        `/deals/${deal.id}/parties`,
-        { party: data.get("party"), phone },
-        localStorage.getItem("token") ?? "",
-      );
+      const updated = await post<Deal>(`/deals/${deal.id}/parties`, {
+        party: data.get("party"),
+        phone,
+      });
       onUpdated(updated);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong");

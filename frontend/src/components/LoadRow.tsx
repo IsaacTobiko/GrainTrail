@@ -38,11 +38,10 @@ export default function LoadRow({ load, who, onChange }: Props) {
     setBusy(true);
     setError("");
     try {
-      const updated = await patch<Load>(
-        `/loads/${load.id}/status`,
-        { status, ...extra },
-        localStorage.getItem("token") ?? "",
-      );
+      const updated = await patch<Load>(`/loads/${load.id}/status`, {
+        status,
+        ...extra,
+      });
       onChange(updated);
       return true;
     } catch (e) {

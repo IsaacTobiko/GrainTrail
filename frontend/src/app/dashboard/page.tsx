@@ -1,42 +1,34 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { get } from "../../lib/api";
+import { get, post } from "../../lib/api";
 import type { Deal, Load, User } from "../../lib/types";
 import DealCard from "../../components/DealCard";
 import LoadRow from "../../components/LoadRow";
 import NewDealForm from "../../components/NewDealForm";
 
 export default function DashboardPage() {
-  const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
   const [deals, setDeals] = useState<Deal[]>([]);
   const [loads, setLoads] = useState<Load[]>([]);
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
-    if (!token) {
-      router.replace("/auth");
-      return;
-    }
-    get<User>("/auth/me", token)
+    get<User>("/auth/me")
       .then(async (u) => {
         setUser(u);
         if (u.role === "transporter") {
-          setLoads(await get<Load[]>("/loads/mine", token));
+          setLoads(await get<Load[]>("/loads/mine"));
         } else {
-          setDeals(await get<Deal[]>("/deals", token));
+          setDeals(await get<Deal[]>("/deals"));
         }
       })
       .catch(() => {
-        localStorage.removeItem("token");
-        router.replace("/auth");
+        window.location.href = "/auth";
       });
-  }, [router]);
+  }, []);
 
-  function logout() {
-    localStorage.removeItem("token");
+  async function logout() {
+    await post("/auth/logout").catch(() => {});
     window.location.href = "/auth";
   }
 

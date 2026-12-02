@@ -20,15 +20,11 @@ export default function NewDealForm({
     setLoading(true);
     const data = new FormData(form);
     try {
-      const deal = await post<Deal>(
-        "/deals",
-        {
-          maize_type: data.get("maize_type"),
-          quantity_bags: Number(data.get("quantity_bags")),
-          price_per_bag: Number(data.get("price_per_bag")),
-        },
-        localStorage.getItem("token") ?? "",
-      );
+      const deal = await post<Deal>("/deals", {
+        maize_type: data.get("maize_type"),
+        quantity_bags: Number(data.get("quantity_bags")),
+        price_per_bag: Number(data.get("price_per_bag")),
+      });
       form.reset();
       onCreated(deal);
     } catch (e) {

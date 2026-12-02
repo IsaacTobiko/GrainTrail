@@ -9,8 +9,11 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init: RequestInit): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, init);
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await fetch(`${API_URL}${path}`, {
+    ...init,
+    credentials: "include",
+  });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const message =
@@ -22,35 +25,22 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
   return data as T;
 }
 
-export function post<T>(
-  path: string,
-  body: unknown,
-  token?: string,
-): Promise<T> {
-  return request<T>(path, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
+function withBody(method: string, body: unknown): RequestInit {
+  return {
+    method,
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
-  });
+  };
 }
 
-export function get<T>(path: string, token: string): Promise<T> {
-  return request<T>(path, { headers: { Authorization: `Bearer ${token}` } });
+export function get<T>(path: string): Promise<T> {
+  return request<T>(path);
 }
-export function patch<T>(
-  path: string,
-  body: unknown,
-  token: string,
-): Promise<T> {
-  return request<T>(path, {
-    method: "PATCH",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify(body),
-  });
+
+export function post<T>(path: string, body: unknown = {}): Promise<T> {
+  return request<T>(path, withBody("POST", body));
+}
+
+export function patch<T>(path: string, body: unknown): Promise<T> {
+  return request<T>(path, withBody("PATCH", body));
 }
