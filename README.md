@@ -21,7 +21,7 @@ Built:
 - Loads (trucks) on a deal, with the status flow ordered, loading, weighed, cleared, in transit, delivered, closed, and a driver assigned by phone number
 - Stopped loads with a reason and estimated cost
 - A broker dashboard, a transporter dashboard and a deal page
-- Automated tests for auth, deals and loads
+- Automated tests for auth, deals, loads and settings
 - Docker Compose setup
 
 ## Tech stack
@@ -50,6 +50,8 @@ Next.js  ->  FastAPI  ->  PostgreSQL
 - Short lived JWTs (30 minutes)
 - JWTs in httpOnly cookies
 - Cookie is `secure=False` for localhost. Set it to `True` over HTTPS.
+- `SECRET_KEY` must be at least 32 characters. The app will not start with a shorter key.
+- Docker will not start without a `SECRET_KEY`. There is no default.
 - Role checks on deals and loads
 - Pydantic validation on all input
 - Secrets kept in environment files, never committed
@@ -85,11 +87,11 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Create `backend/.env`:
+Create `backend/.env`. The `SECRET_KEY` must be at least 32 characters. Make one with `python3 -c "import secrets; print(secrets.token_hex(32))"`.
 
 ```
 DATABASE_URL=postgresql+psycopg://graintrail:graintrail@localhost:5432/graintrail
-SECRET_KEY=replace-with-a-long-random-string
+SECRET_KEY=paste-your-key-here
 ```
 
 Then run the migrations and start the API:
@@ -117,8 +119,11 @@ Login codes are not sent as SMS yet. They print in the terminal where the API ru
 ```bash
 git clone git@github.com:IsaacTobiko/GrainTrail.git
 cd GrainTrail
+echo "SECRET_KEY=$(python3 -c 'import secrets; print(secrets.token_hex(32))')" > .env
 docker compose up --build
 ```
+
+The `.env` file in the project root holds the key for Docker. It is ignored by git.
 
 The app runs on http://localhost:3000 and the API docs on http://localhost:8000/docs. Login codes print in the `api` service logs. Stop everything with `docker compose down`.
 
