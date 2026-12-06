@@ -10,6 +10,7 @@ from app.deps import get_current_user
 from app.models import Otp, User
 from app.schemas import PhoneIn, SignupIn, TokenOut, UserOut, VerifyIn
 from app.security import create_access_token, generate_code, hash_code
+from app.config import settings 
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -19,7 +20,7 @@ def set_login_cookie(response: Response, user_id: str) -> None:
         value=create_access_token(user_id),
         httponly=True,
         samesite="lax",
-        secure=False,
+        secure=settings.cookie_secure,
         max_age=60 * 30,
         path="/",
     )

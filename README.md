@@ -49,7 +49,7 @@ Next.js  ->  FastAPI  ->  PostgreSQL
 - OTP rate limits: 3 codes per number per 10 minutes, and 5 wrong guesses per code
 - Short lived JWTs (30 minutes)
 - JWTs in httpOnly cookies
-- Cookie is `secure=False` for localhost. Set it to `True` over HTTPS.
+- The cookie `Secure` flag is off by default for localhost. Set `COOKIE_SECURE=true` over HTTPS.
 - `SECRET_KEY` must be at least 32 characters. The app will not start with a shorter key.
 - Docker will not start without a `SECRET_KEY`. There is no default.
 - Role checks on deals and loads

@@ -1,3 +1,4 @@
+from app.config import settings
 BROKER = "+254712345601"
 
 
@@ -62,3 +63,15 @@ def test_logout_clears_the_cookie(register):
     assert broker.get("/auth/me").status_code == 200
     broker.post("/auth/logout")
     assert broker.get("/auth/me").status_code == 401
+
+def test_cookie_is_not_secure_by_default(client):
+    client.post("/auth/signup", json={"first_name": "A", "last_name": "B", "phone": BROKER, "role": "broker"})
+    res = client.post("/auth/verify-otp", json={"phone": BROKER, "code": "123456"})
+    assert "secure" not in res.headers["set-cookie"].lower()
+
+
+def test_cookie_is_secure_when_the_setting_is_on(client, monkeypatch):
+    monkeypatch.setattr(settings, "cookie_secure", True)
+    client.post("/auth/signup", json={"first_name": "A", "last_name": "B", "phone": BROKER, "role": "broker"})
+    res = client.post("/auth/verify-otp", json={"phone": BROKER, "code": "123456"})
+    assert "secure" in res.headers["set-cookie"].lower()
