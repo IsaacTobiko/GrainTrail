@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from app import models
+from app import models, ratelimit
 from app.config import settings
 from app.database import Base, get_db
 from app.main import app
@@ -13,6 +13,7 @@ TEST_URL = settings.database_url.rsplit("/", 1)[0] + "/graintrail_test"
 
 @pytest.fixture()
 def client(monkeypatch):
+    ratelimit.reset()
     engine = create_engine(TEST_URL)
     Base.metadata.create_all(engine)
     Session = sessionmaker(bind=engine, autoflush=False)
@@ -37,7 +38,10 @@ def client(monkeypatch):
 def register(client):
     def _register(phone, role):
         user_client = TestClient(app)
-        user_client.post("/auth/signup", json={"first_name": "Test", "last_name": "User", "phone": phone, "role": role})
+        user_client.post(
+            "/auth/signup",
+            json={"first_name": "Test", "last_name": "User", "phone": phone, "role": role},
+        )
         user_client.post("/auth/verify-otp", json={"phone": phone, "code": "123456"})
         return user_client
 

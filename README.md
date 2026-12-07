@@ -55,6 +55,7 @@ Next.js  ->  FastAPI  ->  PostgreSQL
 - Role checks on deals and loads
 - Pydantic validation on all input
 - Secrets kept in environment files, never committed
+- Per IP limits: 10 code requests and 20 code checks per minute (kept in memory)
 
 ## Project structure
 

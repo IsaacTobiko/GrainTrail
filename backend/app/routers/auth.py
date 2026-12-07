@@ -5,14 +5,16 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.database import get_db
 from app.deps import get_current_user
 from app.models import Otp, User
+from app.ratelimit import limit
 from app.schemas import PhoneIn, SignupIn, TokenOut, UserOut, VerifyIn
 from app.security import create_access_token, generate_code, hash_code
-from app.config import settings 
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
 
 def set_login_cookie(response: Response, user_id: str) -> None:
     response.set_cookie(
@@ -24,6 +26,7 @@ def set_login_cookie(response: Response, user_id: str) -> None:
         max_age=60 * 30,
         path="/",
     )
+
 
 def send_otp(db: Session, phone: str) -> None:
     window = datetime.now(timezone.utc) - timedelta(minutes=10)
@@ -49,7 +52,11 @@ def send_otp(db: Session, phone: str) -> None:
     print(f"OTP for {phone}: {code}")
 
 
-@router.post("/signup", status_code=201)
+@router.post(
+    "/signup",
+    status_code=201,
+    dependencies=[Depends(limit("codes", 10, 60))],
+)
 def signup(data: SignupIn, db: Session = Depends(get_db)):
     if db.scalar(select(User).where(User.phone == data.phone)):
         raise HTTPException(status_code=409, detail="Phone already registered")
@@ -66,7 +73,7 @@ def signup(data: SignupIn, db: Session = Depends(get_db)):
     return {"message": "Code sent"}
 
 
-@router.post("/login")
+@router.post("/login", dependencies=[Depends(limit("codes", 10, 60))])
 def login(data: PhoneIn, db: Session = Depends(get_db)):
     if not db.scalar(select(User).where(User.phone == data.phone)):
         raise HTTPException(status_code=404, detail="Number not registered")
@@ -74,7 +81,11 @@ def login(data: PhoneIn, db: Session = Depends(get_db)):
     return {"message": "Code sent"}
 
 
-@router.post("/verify-otp", response_model=TokenOut)
+@router.post(
+    "/verify-otp",
+    response_model=TokenOut,
+    dependencies=[Depends(limit("verify", 20, 60))],
+)
 def verify_otp(data: VerifyIn, response: Response, db: Session = Depends(get_db)):
     now = datetime.now(timezone.utc)
     otp = db.scalar(
@@ -101,6 +112,7 @@ def verify_otp(data: VerifyIn, response: Response, db: Session = Depends(get_db)
 @router.get("/me", response_model=UserOut)
 def me(user: User = Depends(get_current_user)):
     return user
+
 
 @router.post("/logout")
 def logout(response: Response):
