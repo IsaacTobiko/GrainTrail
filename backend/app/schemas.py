@@ -9,10 +9,15 @@ from app.models import DealStatus, LoadStatus, Role
 
 PHONE_PATTERN = r"^\+(254[17]|255[67])\d{8}$"
 
-class SignupIn(BaseModel):
+class VerifyOut(BaseModel):
+    status: Literal["logged_in", "new_user"]
+    signup_token: str | None = None
+
+
+class CompleteSignupIn(BaseModel):
+    signup_token: str
     first_name: str = Field(min_length=1, max_length=80)
     last_name: str = Field(min_length=1, max_length=80)
-    phone: str = Field(pattern=PHONE_PATTERN)
     role: Role
 
 

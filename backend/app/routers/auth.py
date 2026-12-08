@@ -10,8 +10,14 @@ from app.database import get_db
 from app.deps import get_current_user
 from app.models import Otp, User
 from app.ratelimit import limit
-from app.schemas import PhoneIn, SignupIn, TokenOut, UserOut, VerifyIn
-from app.security import create_access_token, generate_code, hash_code
+from app.schemas import CompleteSignupIn, PhoneIn, UserOut, VerifyIn, VerifyOut
+from app.security import (
+    create_access_token,
+    create_signup_token,
+    decode_signup_token,
+    generate_code,
+    hash_code,
+)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -52,38 +58,15 @@ def send_otp(db: Session, phone: str) -> None:
     print(f"OTP for {phone}: {code}")
 
 
-@router.post(
-    "/signup",
-    status_code=201,
-    dependencies=[Depends(limit("codes", 10, 60))],
-)
-def signup(data: SignupIn, db: Session = Depends(get_db)):
-    if db.scalar(select(User).where(User.phone == data.phone)):
-        raise HTTPException(status_code=409, detail="Phone already registered")
-    db.add(
-        User(
-            first_name=data.first_name,
-            last_name=data.last_name,
-            phone=data.phone,
-            role=data.role,
-        )
-    )
-    db.commit()
-    send_otp(db, data.phone)
-    return {"message": "Code sent"}
-
-
-@router.post("/login", dependencies=[Depends(limit("codes", 10, 60))])
-def login(data: PhoneIn, db: Session = Depends(get_db)):
-    if not db.scalar(select(User).where(User.phone == data.phone)):
-        raise HTTPException(status_code=404, detail="Number not registered")
+@router.post("/start", dependencies=[Depends(limit("codes", 10, 60))])
+def start(data: PhoneIn, db: Session = Depends(get_db)):
     send_otp(db, data.phone)
     return {"message": "Code sent"}
 
 
 @router.post(
     "/verify-otp",
-    response_model=TokenOut,
+    response_model=VerifyOut,
     dependencies=[Depends(limit("verify", 20, 60))],
 )
 def verify_otp(data: VerifyIn, response: Response, db: Session = Depends(get_db)):
@@ -103,10 +86,39 @@ def verify_otp(data: VerifyIn, response: Response, db: Session = Depends(get_db)
         raise HTTPException(status_code=400, detail="Invalid or expired code")
     otp.used = True
     user = db.scalar(select(User).where(User.phone == data.phone))
-    user.is_verified = True
+    if user:
+        user.is_verified = True
+        db.commit()
+        set_login_cookie(response, str(user.id))
+        return VerifyOut(status="logged_in")
     db.commit()
-    set_login_cookie(response, str(user.id))
-    return TokenOut(access_token="")
+    return VerifyOut(status="new_user", signup_token=create_signup_token(data.phone))
+
+
+@router.post(
+    "/complete-signup",
+    status_code=201,
+    dependencies=[Depends(limit("signup", 10, 60))],
+)
+def complete_signup(data: CompleteSignupIn, db: Session = Depends(get_db)):
+    phone = decode_signup_token(data.signup_token)
+    if not phone:
+        raise HTTPException(
+            status_code=401, detail="Verification expired. Please start again."
+        )
+    if db.scalar(select(User).where(User.phone == phone)):
+        raise HTTPException(status_code=409, detail="Account already exists")
+    db.add(
+        User(
+            first_name=data.first_name,
+            last_name=data.last_name,
+            phone=phone,
+            role=data.role,
+            is_verified=True,
+        )
+    )
+    db.commit()
+    return {"message": "Account created"}
 
 
 @router.get("/me", response_model=UserOut)

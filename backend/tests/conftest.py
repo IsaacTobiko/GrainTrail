@@ -33,15 +33,22 @@ def client(monkeypatch):
     Base.metadata.drop_all(engine)
     engine.dispose()
 
-
 @pytest.fixture()
 def register(client):
     def _register(phone, role):
         user_client = TestClient(app)
+        user_client.post("/auth/start", json={"phone": phone})
+        res = user_client.post("/auth/verify-otp", json={"phone": phone, "code": "123456"})
         user_client.post(
-            "/auth/signup",
-            json={"first_name": "Test", "last_name": "User", "phone": phone, "role": role},
+            "/auth/complete-signup",
+            json={
+                "signup_token": res.json()["signup_token"],
+                "first_name": "Test",
+                "last_name": "User",
+                "role": role,
+            },
         )
+        user_client.post("/auth/start", json={"phone": phone})
         user_client.post("/auth/verify-otp", json={"phone": phone, "code": "123456"})
         return user_client
 
