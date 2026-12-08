@@ -7,12 +7,16 @@ import { buttonClass, inputClass } from "./styles";
 
 type Props = {
   phone: string;
-  mode: "login" | "signup";
   onBack: () => void;
-  onVerified?: () => void;
+  onNewUser: (signupToken: string) => void;
 };
 
-export default function OtpStep({ phone, mode, onBack, onVerified }: Props) {
+type VerifyOut = {
+  status: "logged_in" | "new_user";
+  signup_token: string | null;
+};
+
+export default function OtpStep({ phone, onBack, onNewUser }: Props) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const router = useRouter();
@@ -23,12 +27,17 @@ export default function OtpStep({ phone, mode, onBack, onVerified }: Props) {
     setLoading(true);
     const code = String(new FormData(event.currentTarget).get("code"));
     try {
-      await post("/auth/verify-otp", { phone, code });
-      if (mode === "signup") {
-        onVerified?.();
+      const res = await post<VerifyOut>("/auth/verify-otp", { phone, code });
+      if (res.status === "logged_in") {
+        router.push("/dashboard");
+        setLoading(false);
         return;
       }
-      router.push("/dashboard");
+      if (res.signup_token) {
+        onNewUser(res.signup_token);
+        return;
+      }
+      setError("Something went wrong");
       setLoading(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong");

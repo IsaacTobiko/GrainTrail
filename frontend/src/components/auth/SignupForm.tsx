@@ -1,21 +1,25 @@
 "use client";
 
 import { useState } from "react";
-import PhoneField from "./PhoneField";
-import OtpStep from "./OtpStep";
 import { type Role } from "./RolePicker";
 import { post } from "../../lib/api";
-import { normalizePhone } from "../../lib/phone";
 import { buttonClass, inputClass } from "./styles";
+
+type Props = {
+  role: Role;
+  signupToken: string;
+  phone: string;
+  onDone: () => void;
+  onBack: () => void;
+};
 
 export default function SignupForm({
   role,
-  onVerified,
-}: {
-  role: Role;
-  onVerified: () => void;
-}) {
-  const [phone, setPhone] = useState("");
+  signupToken,
+  phone,
+  onDone,
+  onBack,
+}: Props) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -24,38 +28,31 @@ export default function SignupForm({
     setError("");
     setLoading(true);
     const data = new FormData(event.currentTarget);
-    const full = normalizePhone(
-      String(data.get("prefix")),
-      String(data.get("phone")),
-    );
     try {
-      await post("/auth/signup", {
+      await post("/auth/complete-signup", {
+        signup_token: signupToken,
         first_name: data.get("first_name"),
         last_name: data.get("last_name"),
-        phone: full,
         role,
       });
-      setPhone(full);
+      onDone();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong");
-    } finally {
       setLoading(false);
     }
   }
 
-  if (phone)
-    return (
-      <OtpStep
-        phone={phone}
-        mode="signup"
-        onVerified={onVerified}
-        onBack={() => setPhone("")}
-      />
-    );
-
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="grid grid-cols-2 gap-2">
+      <button
+        type="button"
+        onClick={onBack}
+        className="text-sm text-muted hover:text-snow"
+      >
+        ← Change role ({role})
+      </button>
+      <p className="text-sm text-muted">Verified: {phone}</p>
+      <div className="grid gap-2 sm:grid-cols-2">
         <input
           name="first_name"
           required
@@ -69,7 +66,6 @@ export default function SignupForm({
           className={inputClass}
         />
       </div>
-      <PhoneField />
       <label className="flex items-start gap-2 text-xs text-muted">
         <input
           type="checkbox"

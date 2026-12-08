@@ -14,7 +14,7 @@ Work in progress. It runs locally and is not hosted.
 
 Built:
 
-- Phone number and OTP login, with limits on code requests and wrong guesses
+- One phone number flow for login and sign up, with limits on code requests and wrong guesses
 - Roles: broker, buyer, seller, transporter
 - Deals with stages: negotiating, agreed, in transit, delivered, paid, cancelled
 - Brokers add a seller or buyer to a deal by phone number
@@ -56,6 +56,7 @@ Next.js  ->  FastAPI  ->  PostgreSQL
 - Pydantic validation on all input
 - Secrets kept in environment files, never committed
 - Per IP limits: 10 code requests and 20 code checks per minute (kept in memory)
+- Login and sign up share one flow. Every number gets the same answer, so nobody can check which numbers have accounts.
 
 ## Project structure
 

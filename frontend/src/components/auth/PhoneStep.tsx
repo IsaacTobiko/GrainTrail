@@ -2,17 +2,15 @@
 
 import { useState } from "react";
 import PhoneField from "./PhoneField";
-import OtpStep from "./OtpStep";
-import { ApiError, post } from "../../lib/api";
+import { post } from "../../lib/api";
 import { normalizePhone } from "../../lib/phone";
 import { buttonClass } from "./styles";
 
-export default function LoginForm({
-  onNotRegistered,
+export default function PhoneStep({
+  onSent,
 }: {
-  onNotRegistered: () => void;
+  onSent: (phone: string) => void;
 }) {
-  const [phone, setPhone] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -26,21 +24,13 @@ export default function LoginForm({
       String(data.get("phone")),
     );
     try {
-      await post("/auth/login", { phone: full });
-      setPhone(full);
+      await post("/auth/start", { phone: full });
+      onSent(full);
     } catch (e) {
-      if (e instanceof ApiError && e.status === 404) {
-        onNotRegistered();
-        return;
-      }
       setError(e instanceof Error ? e.message : "Something went wrong");
-    } finally {
       setLoading(false);
     }
   }
-
-  if (phone)
-    return <OtpStep phone={phone} mode="login" onBack={() => setPhone("")} />;
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
@@ -48,7 +38,7 @@ export default function LoginForm({
       <PhoneField />
       {error && <p className="text-sm text-danger">{error}</p>}
       <button type="submit" disabled={loading} className={buttonClass}>
-        {loading ? "Sending..." : "Send code"}
+        {loading ? "Sending..." : "Continue"}
       </button>
     </form>
   );
