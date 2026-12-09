@@ -8,6 +8,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.models import DealStatus, LoadStatus, Role
 
 PHONE_PATTERN = r"^\+(254[17]|255[67])\d{8}$"
+NAME_PATTERN = r"^[^<>]+$"
+PLATE_PATTERN = r"^[A-Za-z0-9 \-]{3,20}$"
 
 class VerifyOut(BaseModel):
     status: Literal["logged_in", "new_user"]
@@ -16,8 +18,8 @@ class VerifyOut(BaseModel):
 
 class CompleteSignupIn(BaseModel):
     signup_token: str
-    first_name: str = Field(min_length=1, max_length=80)
-    last_name: str = Field(min_length=1, max_length=80)
+    first_name: str = Field(min_length=1, max_length=80, pattern=NAME_PATTERN)
+    last_name: str = Field(min_length=1, max_length=80, pattern=NAME_PATTERN)
     role: Role
 
 
@@ -47,7 +49,7 @@ class UserOut(BaseModel):
 
 
 class DealCreate(BaseModel):
-    maize_type: str = Field(min_length=1, max_length=40)
+    maize_type: Literal["white", "yellow"]
     quantity_bags: int = Field(gt=0)
     price_per_bag: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
 
@@ -84,14 +86,14 @@ class DealOut(BaseModel):
     buyer: PartyOut | None = None
 
 class LoadCreate(BaseModel):
-    plate_number: str = Field(min_length=3, max_length=20)
+    plate_number: str = Field(pattern=PLATE_PATTERN)  
     bags: int = Field(gt=0)
     transporter_phone: str | None = Field(default=None, pattern=PHONE_PATTERN)
 
 
 class LoadStatusUpdate(BaseModel):
     status: LoadStatus
-    reason: str | None = Field(default=None, max_length=200)
+    reason: str | None = Field(default=None, max_length=200, pattern=r"^[^<>]*$")
     cost: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
 
 
