@@ -6,8 +6,9 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db  
 from app.deps import get_current_user  
-from app.models import Deal, DealStatus, Role, User 
-from app.schemas import AddPartyIn, DealCreate, DealOut, DealStatusUpdate  
+from app.audit import record
+from app.models import AuditLog, Deal, DealStatus, Load, Role, User
+from app.schemas import AddPartyIn, AuditOut, DealCreate, DealOut, DealStatusUpdate
 
 router = APIRouter(prefix="/deals", tags=["deals"])  
 
@@ -38,8 +39,10 @@ def create_deal(data: DealCreate, user: User = Depends(get_current_user), db: Se
         quantity_bags=data.quantity_bags,  
         price_per_bag=data.price_per_bag,  
     )
-    db.add(deal)  
-    db.commit()  
+    db.add(deal)
+    db.flush()
+    record(db, user.id, "deal.created", "deal", deal.id, f"{deal.quantity_bags} bags")
+    db.commit()
     db.refresh(deal)  
     return deal 
 
@@ -65,7 +68,9 @@ def update_status(deal_id: uuid.UUID, data: DealStatusUpdate, user: User = Depen
         raise HTTPException(status_code=403, detail="Only the broker can change the status")  
     if data.status not in ALLOWED_NEXT[deal.status]:  
         raise HTTPException(status_code=400, detail=f"Cannot move from {deal.status.value} to {data.status.value}")  
-    deal.status = data.status  
+    old = deal.status.value
+    deal.status = data.status
+    record(db, user.id, "deal.status", "deal", deal.id, f"{old} to {data.status.value}")
     db.commit()  
     db.refresh(deal)  
     return deal  
@@ -79,10 +84,30 @@ def add_party(deal_id: uuid.UUID, data: AddPartyIn, user: User = Depends(get_cur
     person = db.scalar(select(User).where(User.phone == data.phone, User.role == wanted))  
     if not person:  
         raise HTTPException(status_code=404, detail=f"No registered {data.party} with that number")  
-    if data.party == "seller": 
-        deal.seller_id = person.id  
-    else:  
-        deal.buyer_id = person.id  
-    db.commit()  
-    db.refresh(deal) 
-    return deal 
+    if data.party == "seller":
+        deal.seller_id = person.id
+    else:
+        deal.buyer_id = person.id
+    record(db, user.id, f"deal.{data.party}_added", "deal", deal.id, str(person.id))
+    db.commit()
+    db.refresh(deal)
+    return deal
+
+@router.get("/{deal_id}/history", response_model=list[AuditOut])
+def deal_history(
+    deal_id: uuid.UUID,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    deal = get_deal_for_user(db, deal_id, user)
+    if deal.broker_id != user.id:
+        raise HTTPException(
+            status_code=403, detail="Only the broker can see the history"
+        )
+    load_ids = select(Load.id).where(Load.deal_id == deal.id)
+    query = (
+        select(AuditLog)
+        .where(or_(AuditLog.entity_id == deal.id, AuditLog.entity_id.in_(load_ids)))
+        .order_by(AuditLog.created_at)
+    )
+    return db.scalars(query).all()

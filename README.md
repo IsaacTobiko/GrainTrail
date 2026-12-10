@@ -20,9 +20,12 @@ Built:
 - Brokers add a seller or buyer to a deal by phone number
 - Loads (trucks) on a deal, with the status flow ordered, loading, weighed, cleared, in transit, delivered, closed, and a driver assigned by phone number
 - Stopped loads with a reason and estimated cost
+- An audit log of logins, sign ups, deal changes and load changes, with a history route for the broker
 - A broker dashboard, a transporter dashboard and a deal page
-- Automated tests for auth, deals, loads and settings
+- Screens that fit phones, laptops and big screens
+- Automated tests for auth, deals, loads, settings, rate limits, input security and the audit log
 - Docker Compose setup
+- A daily security check script
 
 ## Tech stack
 
@@ -46,28 +49,42 @@ Next.js  ->  FastAPI  ->  PostgreSQL
 
 ## Security
 
-- OTP rate limits: 3 codes per number per 10 minutes, and 5 wrong guesses per code
-- Short lived JWTs (30 minutes)
-- JWTs in httpOnly cookies
-- The cookie `Secure` flag is off by default for localhost. Set `COOKIE_SECURE=true` over HTTPS.
-- `SECRET_KEY` must be at least 32 characters. The app will not start with a shorter key.
-- Docker will not start without a `SECRET_KEY`. There is no default.
-- Role checks on deals and loads
-- Pydantic validation on all input
-- Secrets kept in environment files, never committed
-- Per IP limits: 10 code requests and 20 code checks per minute (kept in memory)
+Login:
+
 - Login and sign up share one flow. Every number gets the same answer, so nobody can check which numbers have accounts.
+- OTP limits: 3 codes per number per 10 minutes, and 5 wrong guesses per code
+- Per IP limits: 10 code requests and 20 code checks per minute (kept in memory)
+- Registering does not log the user in
+- The sign up token lasts 10 minutes and cannot be used as a login token
+
+Sessions:
+
+- Short lived JWTs (30 minutes) in httpOnly cookies
+- The cookie is `SameSite=Lax`, so other sites cannot post with it
+- The cookie `Secure` flag is off by default for localhost. Set `COOKIE_SECURE=true` over HTTPS.
+
+Input and output:
+
 - No raw SQL. All queries use SQLAlchemy with bound values.
+- Pydantic validation on all input
 - Input rules: fixed maize types, plate number format, no angle brackets in names or stop reasons
 - Security headers on the API and the web app (CSP, no framing, no content sniffing)
 - CORS allows only the web app address
-- The cookie is `SameSite=Lax`, so other sites cannot post with it
+
+Access and secrets:
+
+- Role checks on deals and loads
+- Audit log: who did what and when. Entries are only added, never edited or deleted by the API.
+- `SECRET_KEY` must be at least 32 characters. The app will not start with a shorter key.
+- Docker will not start without a `SECRET_KEY`. There is no default.
+- Secrets kept in environment files, never committed
 
 ## Project structure
 
 ```
 backend/    FastAPI app, models, routers, tests
 frontend/   Next.js app
+scripts/    Daily security check
 docs/       Design documents
 ```
 
@@ -144,6 +161,16 @@ cd backend
 source .venv/bin/activate
 pytest -q
 ```
+
+## Security check
+
+Run the daily check from the project root:
+
+```bash
+./scripts/security-check.sh
+```
+
+It scans the Python and Node packages for known holes, looks for secret files in git, and runs the tests.
 
 ## Author
 

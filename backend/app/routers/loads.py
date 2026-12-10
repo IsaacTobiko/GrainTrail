@@ -9,6 +9,7 @@ from app.deps import get_current_user
 from app.models import Deal, DealStatus, Load, LoadStatus, Role, User
 from app.routers.deals import get_deal_for_user
 from app.schemas import LoadCreate, LoadOut, LoadStatusUpdate
+from app.audit import record
 
 router = APIRouter(tags=["loads"])
 
@@ -73,6 +74,8 @@ def create_load(
         bags=data.bags,
     )
     db.add(load)
+    db.flush()
+    record(db, user.id, "load.created", "load", load.id, f"{load.plate_number}, {load.bags} bags")
     db.commit()
     db.refresh(load)
     return load
@@ -117,19 +120,25 @@ def update_load_status(
     deal = db.get(Deal, load.deal_id) if load else None
     is_broker = deal is not None and deal.broker_id == user.id
     is_transporter = load is not None and load.transporter_id == user.id
+
     if not load or not (is_broker or is_transporter):
         raise HTTPException(status_code=404, detail="Load not found")
+
     if data.status not in LOAD_NEXT[load.status]:
         raise HTTPException(
             status_code=400,
             detail=f"Cannot move from {load.status.value} to {data.status.value}",
         )
+
     if not is_broker and (
         data.status not in TRANSPORTER_MOVES or load.status == LoadStatus.stopped
     ):
         raise HTTPException(
             status_code=403, detail="Only the broker can make that change"
         )
+
+    old = load.status.value
+
     if data.status == LoadStatus.stopped:
         if not data.reason or not data.reason.strip():
             raise HTTPException(
@@ -140,7 +149,14 @@ def update_load_status(
     else:
         load.stop_reason = None
         load.stop_cost = None
+
     load.status = data.status
+
+    detail = f"{old} to {data.status.value}"
+    if data.status == LoadStatus.stopped:
+        detail += f": {load.stop_reason}"
+
+    record(db, user.id, "load.status", "load", load.id, detail)
     db.commit()
     db.refresh(load)
     return load

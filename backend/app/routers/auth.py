@@ -18,6 +18,7 @@ from app.security import (
     generate_code,
     hash_code,
 )
+from app.audit import record
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -88,6 +89,7 @@ def verify_otp(data: VerifyIn, response: Response, db: Session = Depends(get_db)
     user = db.scalar(select(User).where(User.phone == data.phone))
     if user:
         user.is_verified = True
+        record(db, user.id, "user.login", "user", user.id)
         db.commit()
         set_login_cookie(response, str(user.id))
         return VerifyOut(status="logged_in")
@@ -108,15 +110,16 @@ def complete_signup(data: CompleteSignupIn, db: Session = Depends(get_db)):
         )
     if db.scalar(select(User).where(User.phone == phone)):
         raise HTTPException(status_code=409, detail="Account already exists")
-    db.add(
-        User(
-            first_name=data.first_name,
-            last_name=data.last_name,
-            phone=phone,
-            role=data.role,
-            is_verified=True,
-        )
+    user = User(
+        first_name=data.first_name,
+        last_name=data.last_name,
+        phone=phone,
+        role=data.role,
+        is_verified=True,
     )
+    db.add(user)
+    db.flush()
+    record(db, user.id, "user.signup", "user", user.id, user.role.value)
     db.commit()
     return {"message": "Account created"}
 

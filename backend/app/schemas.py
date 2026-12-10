@@ -109,3 +109,11 @@ class LoadOut(BaseModel):
     stop_reason: str | None = None
     stop_cost: Decimal | None = None
     transporter: PartyOut | None = None
+    
+class AuditOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    action: str
+    detail: str | None = None
+    actor_id: uuid.UUID | None = None
+    created_at: datetime
