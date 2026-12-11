@@ -3,18 +3,25 @@ import type { NextConfig } from "next";
 const isDev = process.env.NODE_ENV !== "production";
 const api = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
-const csp = [
-  "default-src 'self'",
+function policy(scriptSrc: string): string {
+  return [
+    "default-src 'self'",
+    scriptSrc,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https://flagcdn.com",
+    `connect-src 'self' ${api}${isDev ? " ws:" : ""}`,
+    "font-src 'self' data:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join("; ");
+}
+
+const enforced = policy(
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://flagcdn.com",
-  `connect-src 'self' ${api}${isDev ? " ws:" : ""}`,
-  "font-src 'self' data:",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-].join("; ");
+);
+const strict = policy(`script-src 'self'${isDev ? " 'unsafe-eval'" : ""}`);
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
@@ -25,7 +32,8 @@ const nextConfig: NextConfig = {
       {
         source: "/:path*",
         headers: [
-          { key: "Content-Security-Policy", value: csp },
+          { key: "Content-Security-Policy", value: enforced },
+          { key: "Content-Security-Policy-Report-Only", value: strict },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-Frame-Options", value: "DENY" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },

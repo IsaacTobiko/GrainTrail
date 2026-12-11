@@ -56,6 +56,7 @@ Login:
 - Per IP limits: 10 code requests and 20 code checks per minute (kept in memory)
 - Registering does not log the user in
 - The sign up token lasts 10 minutes and cannot be used as a login token
+- A strict script policy runs in report only mode, so we can see what a stricter policy would block before we enforce it
 
 Sessions:
 
