@@ -12,7 +12,7 @@ At border yards, maize moves fast and on trust. A load stopped over moisture, mi
 
 Work in progress. It runs locally and is not hosted.
 
-Built:
+## Built
 
 - One phone number flow for login and sign up, with limits on code requests and wrong guesses
 - Roles: broker, buyer, seller, transporter
@@ -39,7 +39,7 @@ Built:
 
 ## Architecture
 
-```
+```text
 Next.js  ->  FastAPI  ->  PostgreSQL
 ```
 
@@ -49,40 +49,42 @@ Next.js  ->  FastAPI  ->  PostgreSQL
 
 ## Security
 
-Login:
+### Login
 
 - Login and sign up share one flow. Every number gets the same answer, so nobody can check which numbers have accounts.
-- OTP limits: 3 codes per number per 10 minutes, and 5 wrong guesses per code
-- Per IP limits: 10 code requests and 20 code checks per minute (kept in memory)
-- Registering does not log the user in
-- The sign up token lasts 10 minutes and cannot be used as a login token
-- A strict script policy runs in report only mode, so we can see what a stricter policy would block before we enforce it
+- OTP limits: 3 codes per number per 10 minutes, and 5 wrong guesses per code.
+- Per IP limits: 10 code requests and 20 code checks per minute (kept in memory).
+- Registering does not log the user in.
+- The sign up token lasts 10 minutes and cannot be used as a login token.
+- A strict script policy runs in report only mode, so we can see what a stricter policy would block before we enforce it.
 
-Sessions:
+### Sessions
 
-- Short lived JWTs (30 minutes) in httpOnly cookies
-- The cookie is `SameSite=Lax`, so other sites cannot post with it
+- Short lived JWTs (30 minutes) in httpOnly cookies.
+- The cookie is `SameSite=Lax`, so other sites cannot post with it.
 - The cookie `Secure` flag is off by default for localhost. Set `COOKIE_SECURE=true` over HTTPS.
 
-Input and output:
+### Input and output
 
 - No raw SQL. All queries use SQLAlchemy with bound values.
-- Pydantic validation on all input
-- Input rules: fixed maize types, plate number format, no angle brackets in names or stop reasons
-- Security headers on the API and the web app (CSP, no framing, no content sniffing)
-- CORS allows only the web app address
+- Pydantic validation on all input.
+- Input rules: fixed maize types, plate number format, no angle brackets in names or stop reasons.
+- Security headers on the API and the web app (CSP, no framing, no content sniffing).
+- CORS allows only the web app address.
 
-Access and secrets:
+### Access and secrets
 
-- Role checks on deals and loads
+- Role checks on deals and loads.
 - Audit log: who did what and when. Entries are only added, never edited or deleted by the API.
 - `SECRET_KEY` must be at least 32 characters. The app will not start with a shorter key.
-- Docker will not start without a `SECRET_KEY`. There is no default.
-- Secrets kept in environment files, never committed
+- Docker requires `SECRET_KEY` and `POSTGRES_PASSWORD`. There are no default secret values.
+- Secrets are stored in environment files and must never be committed.
+- `.env.example` files contain configuration templates, not actual secrets.
+- The security check script scans tracked files for possible secret values.
 
 ## Project structure
 
-```
+```text
 backend/    FastAPI app, models, routers, tests
 frontend/   Next.js app
 scripts/    Daily security check
@@ -95,28 +97,35 @@ Full design: [docs/DESIGN.md](docs/DESIGN.md)
 
 You need Python 3.12 or newer, Node.js 20 or newer, and PostgreSQL 16 or newer.
 
-Create the database:
+### Create the database
 
 ```bash
-sudo -u postgres psql -c "CREATE USER graintrail WITH PASSWORD 'graintrail';"
+sudo -u postgres psql -c "CREATE USER graintrail WITH PASSWORD 'CHANGE_ME';"
 sudo -u postgres psql -c "CREATE DATABASE graintrail OWNER graintrail;"
 ```
 
-Backend:
+### Backend
 
 ```bash
 git clone git@github.com:IsaacTobiko/GrainTrail.git
 cd GrainTrail/backend
+
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Create `backend/.env`. The `SECRET_KEY` must be at least 32 characters. Make one with `python3 -c "import secrets; print(secrets.token_hex(32))"`.
+Create `backend/.env` with:
 
+```env
+DATABASE_URL=postgresql+psycopg://graintrail:CHANGE_ME@localhost:5432/graintrail
+SECRET_KEY=your-generated-secret-key
 ```
-DATABASE_URL=postgresql+psycopg://graintrail:graintrail@localhost:5432/graintrail
-SECRET_KEY=paste-your-key-here
+
+Generate a secret key with:
+
+```bash
+python3 -c "import secrets; print(secrets.token_hex(32))"
 ```
 
 Then run the migrations and start the API:
@@ -126,10 +135,12 @@ alembic upgrade head
 uvicorn app.main:app --reload
 ```
 
-Frontend, in a second terminal:
+### Frontend
+
+In a second terminal:
 
 ```bash
-cd frontend
+cd GrainTrail/frontend
 echo "NEXT_PUBLIC_API_URL=http://localhost:8000" > .env.local
 npm install
 npm run dev
@@ -141,16 +152,46 @@ Login codes are not sent as SMS yet. They print in the terminal where the API ru
 
 ## Run with Docker
 
+Clone the repository:
+
 ```bash
 git clone git@github.com:IsaacTobiko/GrainTrail.git
 cd GrainTrail
-echo "SECRET_KEY=$(python3 -c 'import secrets; print(secrets.token_hex(32))')" > .env
+```
+
+Create the root `.env` file with secure random values:
+
+```bash
+printf "SECRET_KEY=%s\nPOSTGRES_PASSWORD=%s\nCOOKIE_SECURE=false\n" \
+"$(python3 -c 'import secrets; print(secrets.token_hex(32))')" \
+"$(python3 -c 'import secrets; print(secrets.token_hex(16))')" > .env
+```
+
+Start the application:
+
+```bash
 docker compose up --build
 ```
 
-The `.env` file in the project root holds the key for Docker. It is ignored by git.
+The root `.env` file supplies the secrets required by Docker Compose. It is ignored by Git and must not be committed.
 
-The app runs on http://localhost:3000 and the API docs on http://localhost:8000/docs. Login codes print in the `api` service logs. Stop everything with `docker compose down`.
+The app runs on http://localhost:3000 and the API docs on http://localhost:8000/docs.
+
+Login codes print in the `api` service logs.
+
+Stop the application:
+
+```bash
+docker compose down
+```
+
+To remove the database volume and all stored database data as well:
+
+```bash
+docker compose down -v
+```
+
+**Warning:** The `-v` option permanently removes the Docker database volume.
 
 ## Tests
 
@@ -165,17 +206,24 @@ pytest -q
 
 ## Security check
 
-Run the daily check from the project root:
+Run the security check from the project root:
 
 ```bash
 ./scripts/security-check.sh
 ```
 
-It scans the Python and Node packages for known holes, looks for secret files in git, and runs the tests.
+It:
+
+1. Audits Python packages for known vulnerabilities.
+2. Audits production Node.js packages.
+3. Checks Git for tracked secret files.
+4. Scans tracked code for possible secret values.
+5. Runs the backend tests.
 
 ## Author
 
 Isaac Tobiko
+
 [GitHub](https://github.com/IsaacTobiko) | [LinkedIn](https://linkedin.com/in/isaactobiko/)
 
 ## License
