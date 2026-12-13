@@ -71,6 +71,8 @@ Next.js  ->  FastAPI  ->  PostgreSQL
 - Input rules: fixed maize types, plate number format, no angle brackets in names or stop reasons.
 - Security headers on the API and the web app (CSP, no framing, no content sniffing).
 - CORS allows only the web app address.
+- The web app never renders raw HTML. A lint rule and the daily check block `dangerouslySetInnerHTML`, `eval` and similar patterns.
+- A Trusted Types policy runs in report only mode.
 
 ### Access and secrets
 

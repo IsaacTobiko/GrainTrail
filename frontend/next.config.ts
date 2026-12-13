@@ -3,7 +3,7 @@ import type { NextConfig } from "next";
 const isDev = process.env.NODE_ENV !== "production";
 const api = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
-function policy(scriptSrc: string): string {
+function policy(scriptSrc: string, extra: string[] = []): string {
   return [
     "default-src 'self'",
     scriptSrc,
@@ -15,14 +15,16 @@ function policy(scriptSrc: string): string {
     "base-uri 'self'",
     "form-action 'self'",
     "frame-ancestors 'none'",
+    ...extra,
   ].join("; ");
 }
 
 const enforced = policy(
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
 );
-const strict = policy(`script-src 'self'${isDev ? " 'unsafe-eval'" : ""}`);
-
+const strict = policy(`script-src 'self'${isDev ? " 'unsafe-eval'" : ""}`, [
+  "require-trusted-types-for 'script'",
+]);
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,

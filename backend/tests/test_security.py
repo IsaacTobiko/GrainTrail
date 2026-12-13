@@ -54,3 +54,27 @@ def test_responses_have_security_headers(client):
     assert res.headers["x-content-type-options"] == "nosniff"
     assert res.headers["x-frame-options"] == "DENY"
     assert res.headers["cache-control"] == "no-store"
+    
+def test_html_entities_are_stored_as_plain_text(client):
+    client.post("/auth/start", json={"phone": BROKER})
+    token = client.post(
+        "/auth/verify-otp", json={"phone": BROKER, "code": "123456"}
+    ).json()["signup_token"]
+    client.post(
+        "/auth/complete-signup",
+        json={
+            "signup_token": token,
+            "first_name": "&lt;b&gt;Bob",
+            "last_name": "B",
+            "role": "broker",
+        },
+    )
+    client.post("/auth/start", json={"phone": BROKER})
+    client.post("/auth/verify-otp", json={"phone": BROKER, "code": "123456"})
+    assert client.get("/auth/me").json()["first_name"] == "&lt;b&gt;Bob"
+
+
+def test_errors_are_json_not_html(client):
+    res = client.get("/does-not-exist")
+    assert res.status_code == 404
+    assert res.headers["content-type"].startswith("application/json")
