@@ -1,3 +1,4 @@
+
 import hmac
 from datetime import datetime, timedelta, timezone
 
@@ -42,12 +43,15 @@ def send_otp(db: Session, phone: str) -> None:
         .select_from(Otp)
         .where(Otp.phone == phone, Otp.created_at > window)
     )
+
     if recent >= 3:
         raise HTTPException(
             status_code=429,
             detail="Too many codes requested. Try again in a few minutes.",
         )
+
     code = generate_code()
+
     db.add(
         Otp(
             phone=phone,
@@ -56,7 +60,9 @@ def send_otp(db: Session, phone: str) -> None:
         )
     )
     db.commit()
-    print(f"OTP for {phone}: {code}")
+
+    if settings.show_otp_in_logs:
+        print(f"OTP for {phone}: {code}")
 
 
 @router.post("/start", dependencies=[Depends(limit("codes", 10, 60))])
@@ -72,29 +78,46 @@ def start(data: PhoneIn, db: Session = Depends(get_db)):
 )
 def verify_otp(data: VerifyIn, response: Response, db: Session = Depends(get_db)):
     now = datetime.now(timezone.utc)
+
     otp = db.scalar(
         select(Otp)
-        .where(Otp.phone == data.phone, Otp.used.is_(False), Otp.expires_at > now)
+        .where(
+            Otp.phone == data.phone,
+            Otp.used.is_(False),
+            Otp.expires_at > now,
+        )
         .order_by(Otp.expires_at.desc())
     )
+
     if not otp:
         raise HTTPException(status_code=400, detail="Invalid or expired code")
+
     if not hmac.compare_digest(otp.code_hash, hash_code(data.code)):
         otp.attempts += 1
+
         if otp.attempts >= 5:
             otp.used = True
+
         db.commit()
         raise HTTPException(status_code=400, detail="Invalid or expired code")
+
     otp.used = True
+
     user = db.scalar(select(User).where(User.phone == data.phone))
+
     if user:
         user.is_verified = True
         record(db, user.id, "user.login", "user", user.id)
         db.commit()
         set_login_cookie(response, str(user.id))
         return VerifyOut(status="logged_in")
+
     db.commit()
-    return VerifyOut(status="new_user", signup_token=create_signup_token(data.phone))
+
+    return VerifyOut(
+        status="new_user",
+        signup_token=create_signup_token(data.phone),
+    )
 
 
 @router.post(
@@ -104,12 +127,16 @@ def verify_otp(data: VerifyIn, response: Response, db: Session = Depends(get_db)
 )
 def complete_signup(data: CompleteSignupIn, db: Session = Depends(get_db)):
     phone = decode_signup_token(data.signup_token)
+
     if not phone:
         raise HTTPException(
-            status_code=401, detail="Verification expired. Please start again."
+            status_code=401,
+            detail="Verification expired. Please start again.",
         )
+
     if db.scalar(select(User).where(User.phone == phone)):
         raise HTTPException(status_code=409, detail="Account already exists")
+
     user = User(
         first_name=data.first_name,
         last_name=data.last_name,
@@ -117,10 +144,14 @@ def complete_signup(data: CompleteSignupIn, db: Session = Depends(get_db)):
         role=data.role,
         is_verified=True,
     )
+
     db.add(user)
     db.flush()
+
     record(db, user.id, "user.signup", "user", user.id, user.role.value)
+
     db.commit()
+
     return {"message": "Account created"}
 
 

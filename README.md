@@ -54,6 +54,7 @@ Next.js  ->  FastAPI  ->  PostgreSQL
 - Login and sign up share one flow. Every number gets the same answer, so nobody can check which numbers have accounts.
 - OTP limits: 3 codes per number per 10 minutes, and 5 wrong guesses per code.
 - Per IP limits: 10 code requests and 20 code checks per minute (kept in memory).
+- OTP codes print in the server log only when `SHOW_OTP_IN_LOGS=true`. It is off by default. Turn it on for local demos only.
 - Registering does not log the user in.
 - The sign up token lasts 10 minutes and cannot be used as a login token.
 - A strict script policy runs in report only mode, so we can see what a stricter policy would block before we enforce it.

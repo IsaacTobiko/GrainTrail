@@ -1,3 +1,6 @@
+
+from app.config import settings
+
 BROKER = "+254712345601"
 SQLI = "x'); DROP TABLE loads;--"
 XSS = "<script>alert(1)</script>"
@@ -54,7 +57,8 @@ def test_responses_have_security_headers(client):
     assert res.headers["x-content-type-options"] == "nosniff"
     assert res.headers["x-frame-options"] == "DENY"
     assert res.headers["cache-control"] == "no-store"
-    
+
+
 def test_html_entities_are_stored_as_plain_text(client):
     client.post("/auth/start", json={"phone": BROKER})
     token = client.post(
@@ -78,3 +82,15 @@ def test_errors_are_json_not_html(client):
     res = client.get("/does-not-exist")
     assert res.status_code == 404
     assert res.headers["content-type"].startswith("application/json")
+
+
+def test_code_is_not_logged_when_the_setting_is_off(client, monkeypatch, capsys):
+    monkeypatch.setattr(settings, "show_otp_in_logs", False)
+    client.post("/auth/start", json={"phone": BROKER})
+    assert "123456" not in capsys.readouterr().out
+
+
+def test_code_is_logged_when_the_setting_is_on(client, monkeypatch, capsys):
+    monkeypatch.setattr(settings, "show_otp_in_logs", True)
+    client.post("/auth/start", json={"phone": BROKER})
+    assert "123456" in capsys.readouterr().out

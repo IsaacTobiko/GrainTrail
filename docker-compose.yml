@@ -19,6 +19,7 @@ services:
       DATABASE_URL: postgresql+psycopg://graintrail:${POSTGRES_PASSWORD}@db:5432/graintrail
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in a .env file next to docker-compose.yml}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      SHOW_OTP_IN_LOGS: ${SHOW_OTP_IN_LOGS:-true}
     ports:
       - "8000:8000"
     depends_on:

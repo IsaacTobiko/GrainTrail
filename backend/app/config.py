@@ -6,6 +6,7 @@ class Settings(BaseSettings):
     database_url: str
     secret_key: str
     cookie_secure: bool = False
+    show_otp_in_logs: bool = False
 
     model_config = SettingsConfigDict(env_file=".env")
 
