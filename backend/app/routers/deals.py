@@ -9,6 +9,7 @@ from app.deps import get_current_user
 from app.audit import record
 from app.models import AuditLog, Deal, DealStatus, Load, Role, User
 from app.schemas import AddPartyIn, AuditOut, DealCreate, DealOut, DealStatusUpdate
+from app.ratelimit import limit
 
 router = APIRouter(prefix="/deals", tags=["deals"])  
 
@@ -75,7 +76,11 @@ def update_status(deal_id: uuid.UUID, data: DealStatusUpdate, user: User = Depen
     db.refresh(deal)  
     return deal  
 
-@router.post("/{deal_id}/parties", response_model=DealOut) 
+@router.post(
+    "/{deal_id}/parties",
+    response_model=DealOut,
+    dependencies=[Depends(limit("lookup", 20, 60))],
+)
 def add_party(deal_id: uuid.UUID, data: AddPartyIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):  
     deal = get_deal_for_user(db, deal_id, user)  
     if deal.broker_id != user.id:  

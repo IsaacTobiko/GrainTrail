@@ -10,6 +10,7 @@ from app.models import Deal, DealStatus, Load, LoadStatus, Role, User
 from app.routers.deals import get_deal_for_user
 from app.schemas import LoadCreate, LoadOut, LoadStatusUpdate
 from app.audit import record
+from app.ratelimit import limit
 
 router = APIRouter(tags=["loads"])
 
@@ -32,7 +33,12 @@ LOAD_NEXT = {
 TRANSPORTER_MOVES = {LoadStatus.in_transit, LoadStatus.delivered, LoadStatus.stopped}
 
 
-@router.post("/deals/{deal_id}/loads", response_model=LoadOut, status_code=201)
+@router.post(
+    "/deals/{deal_id}/loads",
+    response_model=LoadOut,
+    status_code=201,
+    dependencies=[Depends(limit("lookup", 20, 60))],
+)
 def create_load(
     deal_id: uuid.UUID,
     data: LoadCreate,
