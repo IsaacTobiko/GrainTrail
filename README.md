@@ -75,6 +75,7 @@ Next.js  ->  FastAPI  ->  PostgreSQL
 - CORS allows only the web app address.
 - The web app never renders raw HTML. A lint rule and the daily check block `dangerouslySetInnerHTML`, `eval` and similar patterns.
 - A Trusted Types policy runs in report only mode.
+- Request bodies over 10 KB are rejected
 
 ### Access and secrets
 

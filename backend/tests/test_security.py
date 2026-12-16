@@ -94,3 +94,7 @@ def test_code_is_logged_when_the_setting_is_on(client, monkeypatch, capsys):
     monkeypatch.setattr(settings, "show_otp_in_logs", True)
     client.post("/auth/start", json={"phone": BROKER})
     assert "123456" in capsys.readouterr().out
+    
+def test_big_request_is_rejected(client):
+    res = client.post("/auth/start", json={"phone": "+254712345601", "junk": "x" * 20_000})
+    assert res.status_code == 413

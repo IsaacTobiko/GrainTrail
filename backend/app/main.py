@@ -2,6 +2,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.routers import auth, deals, loads
+from fastapi.responses import JSONResponse
 
 app = FastAPI(title="GrainTrail API")
 
@@ -13,6 +14,12 @@ app.add_middleware(
     allow_headers=["Content-Type"],
 )
 
+@app.middleware("http")
+async def limit_body_size(request: Request, call_next):
+    length = request.headers.get("content-length")
+    if length and length.isdigit() and int(length) > 10_000:
+        return JSONResponse(status_code=413, content={"detail": "Request too large"})
+    return await call_next(request)
 
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
