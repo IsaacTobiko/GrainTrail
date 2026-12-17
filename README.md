@@ -76,6 +76,7 @@ Next.js  ->  FastAPI  ->  PostgreSQL
 - The web app never renders raw HTML. A lint rule and the daily check block `dangerouslySetInnerHTML`, `eval` and similar patterns.
 - A Trusted Types policy runs in report only mode.
 - Request bodies over 10 KB are rejected
+- The API docs page can be turned off with `ENABLE_DOCS=false`. Turn it off on a live server.
 
 ### Access and secrets
 

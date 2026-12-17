@@ -1,5 +1,7 @@
 
 from app.config import settings
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 BROKER = "+254712345601"
 SQLI = "x'); DROP TABLE loads;--"
@@ -98,3 +100,8 @@ def test_code_is_logged_when_the_setting_is_on(client, monkeypatch, capsys):
 def test_big_request_is_rejected(client):
     res = client.post("/auth/start", json={"phone": "+254712345601", "junk": "x" * 20_000})
     assert res.status_code == 413
+
+def test_docs_can_be_turned_off():
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    assert TestClient(app).get("/docs").status_code == 404
+    assert TestClient(app).get("/openapi.json").status_code == 404

@@ -7,6 +7,7 @@ class Settings(BaseSettings):
     secret_key: str
     cookie_secure: bool = False
     show_otp_in_logs: bool = False
+    enable_docs: bool = True
 
     model_config = SettingsConfigDict(env_file=".env")
 
