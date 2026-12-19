@@ -9,7 +9,7 @@ def test_wrong_code_is_logged_without_the_number_or_code(client, caplog):
         client.post("/auth/verify-otp", json={"phone": BROKER, "code": "000000"})
     text = caplog.text
     assert "otp_wrong_code" in text
-    assert "+25471****01" in text
+    assert "+2547****01" in text
     assert BROKER not in text
     assert "000000" not in text
 
