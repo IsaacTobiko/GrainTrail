@@ -12,6 +12,7 @@ from app.deps import get_current_user
 from app.models import Otp, User
 from app.ratelimit import limit
 from app.schemas import CompleteSignupIn, PhoneIn, UserOut, VerifyIn, VerifyOut
+from app.logging_setup import mask, security_log
 from app.security import (
     create_access_token,
     create_signup_token,
@@ -45,6 +46,7 @@ def send_otp(db: Session, phone: str) -> None:
     )
 
     if recent >= 3:
+        security_log.warning("otp_request_limit phone=%s", mask(phone))
         raise HTTPException(
             status_code=429,
             detail="Too many codes requested. Try again in a few minutes.",
@@ -90,17 +92,18 @@ def verify_otp(data: VerifyIn, response: Response, db: Session = Depends(get_db)
     )
 
     if not otp:
+        security_log.warning("otp_no_valid_code phone=%s", mask(data.phone))
         raise HTTPException(status_code=400, detail="Invalid or expired code")
-
     if not hmac.compare_digest(otp.code_hash, hash_code(data.code)):
         otp.attempts += 1
-
+        security_log.warning(
+            "otp_wrong_code phone=%s attempts=%s", mask(data.phone), otp.attempts
+        )
         if otp.attempts >= 5:
             otp.used = True
-
+            security_log.warning("otp_locked phone=%s", mask(data.phone))
         db.commit()
         raise HTTPException(status_code=400, detail="Invalid or expired code")
-
     otp.used = True
 
     user = db.scalar(select(User).where(User.phone == data.phone))

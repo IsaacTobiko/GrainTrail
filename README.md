@@ -88,6 +88,7 @@ Next.js  ->  FastAPI  ->  PostgreSQL
 - Secrets are stored in environment files and must never be committed.
 - `.env.example` files contain configuration templates, not actual secrets.
 - The security check script scans tracked files for possible secret values.
+- Failed logins, locked codes, blocked requests and failed auth checks are logged. Phone numbers are masked and codes are never logged.
 
 ## Project structure
 
