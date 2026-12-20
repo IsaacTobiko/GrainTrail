@@ -1,3 +1,4 @@
+
 import enum
 import uuid
 from datetime import datetime, timezone
@@ -36,6 +37,9 @@ class User(Base):
     phone: Mapped[str] = mapped_column(String(20), unique=True, index=True)
     role: Mapped[Role] = mapped_column(Enum(Role))
     is_verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    token_version: Mapped[int] = mapped_column(
+        Integer, default=0, server_default="0"
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
     )
@@ -131,7 +135,8 @@ class Load(Base):
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
     )
     transporter: Mapped[User | None] = relationship(foreign_keys=[transporter_id])
-    
+
+
 class AuditLog(Base):
     __tablename__ = "audit_logs"
 

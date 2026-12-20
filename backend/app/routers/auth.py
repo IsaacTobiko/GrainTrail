@@ -1,14 +1,15 @@
 
 import hmac
+import uuid
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Response
-from sqlalchemy import func, select
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import get_db
-from app.deps import get_current_user
+from app.deps import get_current_user, read_token
 from app.models import Otp, User
 from app.ratelimit import limit
 from app.schemas import CompleteSignupIn, PhoneIn, UserOut, VerifyIn, VerifyOut
@@ -16,6 +17,7 @@ from app.logging_setup import mask, security_log
 from app.security import (
     create_access_token,
     create_signup_token,
+    decode_access_token,
     decode_signup_token,
     generate_code,
     hash_code,
@@ -25,10 +27,10 @@ from app.audit import record
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-def set_login_cookie(response: Response, user_id: str) -> None:
+def set_login_cookie(response: Response, user: User) -> None:
     response.set_cookie(
         key="access_token",
-        value=create_access_token(user_id),
+        value=create_access_token(str(user.id), user.token_version),
         httponly=True,
         samesite="lax",
         secure=settings.cookie_secure,
@@ -51,6 +53,12 @@ def send_otp(db: Session, phone: str) -> None:
             status_code=429,
             detail="Too many codes requested. Try again in a few minutes.",
         )
+
+    db.execute(
+        update(Otp)
+        .where(Otp.phone == phone, Otp.used.is_(False))
+        .values(used=True)
+    )
 
     code = generate_code()
 
@@ -94,6 +102,7 @@ def verify_otp(data: VerifyIn, response: Response, db: Session = Depends(get_db)
     if not otp:
         security_log.warning("otp_no_valid_code phone=%s", mask(data.phone))
         raise HTTPException(status_code=400, detail="Invalid or expired code")
+
     if not hmac.compare_digest(otp.code_hash, hash_code(data.code)):
         otp.attempts += 1
         security_log.warning(
@@ -104,6 +113,7 @@ def verify_otp(data: VerifyIn, response: Response, db: Session = Depends(get_db)
             security_log.warning("otp_locked phone=%s", mask(data.phone))
         db.commit()
         raise HTTPException(status_code=400, detail="Invalid or expired code")
+
     otp.used = True
 
     user = db.scalar(select(User).where(User.phone == data.phone))
@@ -112,7 +122,7 @@ def verify_otp(data: VerifyIn, response: Response, db: Session = Depends(get_db)
         user.is_verified = True
         record(db, user.id, "user.login", "user", user.id)
         db.commit()
-        set_login_cookie(response, str(user.id))
+        set_login_cookie(response, user)
         return VerifyOut(status="logged_in")
 
     db.commit()
@@ -164,6 +174,15 @@ def me(user: User = Depends(get_current_user)):
 
 
 @router.post("/logout")
-def logout(response: Response):
+def logout(request: Request, response: Response, db: Session = Depends(get_db)):
+    decoded = decode_access_token(read_token(request) or "")
+
+    if decoded:
+        user = db.get(User, uuid.UUID(decoded[0]))
+        if user and user.token_version == decoded[1]:
+            user.token_version += 1
+            record(db, user.id, "user.logout", "user", user.id)
+            db.commit()
+
     response.delete_cookie("access_token", path="/")
     return {"message": "Logged out"}

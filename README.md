@@ -65,6 +65,8 @@ Next.js  ->  FastAPI  ->  PostgreSQL
 - Short lived JWTs (30 minutes) in httpOnly cookies.
 - The cookie is `SameSite=Lax`, so other sites cannot post with it.
 - The cookie `Secure` flag is off by default for localhost. Set `COOKIE_SECURE=true` over HTTPS.
+- A new login code cancels all older unused codes.
+- Logout increments the user's token version, invalidating existing tokens and signing out every device.
 
 ### Input and output
 
