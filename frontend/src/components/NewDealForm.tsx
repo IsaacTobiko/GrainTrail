@@ -54,6 +54,7 @@ export default function NewDealForm({
           name="quantity_bags"
           type="number"
           min={1}
+          max={100000}
           required
           placeholder="Bags"
           className={inputClass}
@@ -62,6 +63,7 @@ export default function NewDealForm({
           name="price_per_bag"
           type="number"
           min={1}
+          max={100000}
           step="0.01"
           required
           placeholder="KES per bag"

@@ -1,3 +1,4 @@
+
 import uuid
 from datetime import datetime
 from decimal import Decimal
@@ -50,8 +51,8 @@ class UserOut(BaseModel):
 
 class DealCreate(BaseModel):
     maize_type: Literal["white", "yellow"]
-    quantity_bags: int = Field(gt=0)
-    price_per_bag: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+    quantity_bags: int = Field(gt=0, le=100_000)
+    price_per_bag: Decimal = Field(gt=0, le=100_000, max_digits=12, decimal_places=2)
 
 
 class DealStatusUpdate(BaseModel):
@@ -87,14 +88,14 @@ class DealOut(BaseModel):
 
 class LoadCreate(BaseModel):
     plate_number: str = Field(pattern=PLATE_PATTERN)  
-    bags: int = Field(gt=0)
+    bags: int = Field(gt=0, le=100_000)
     transporter_phone: str | None = Field(default=None, pattern=PHONE_PATTERN)
 
 
 class LoadStatusUpdate(BaseModel):
     status: LoadStatus
     reason: str | None = Field(default=None, max_length=200, pattern=r"^[^<>]*$")
-    cost: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
+    cost: Decimal | None = Field(default=None, ge=0, le=10_000_000, max_digits=12, decimal_places=2)
 
 
 class LoadOut(BaseModel):

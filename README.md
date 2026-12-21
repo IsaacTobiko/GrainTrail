@@ -73,6 +73,7 @@ Next.js  ->  FastAPI  ->  PostgreSQL
 - No raw SQL. All queries use SQLAlchemy with bound values.
 - Pydantic validation on all input.
 - Input rules: fixed maize types, plate number format, no angle brackets in names or stop reasons.
+- Deals are limited to 100,000 bags and 100,000 KES per bag. A deal can have at most 50 trucks. Lists are paginated with at most 100 items per page.
 - Security headers on the API and the web app (CSP, no framing, no content sniffing).
 - CORS allows only the web app address.
 - The web app never renders raw HTML. A lint rule and the daily check block `dangerouslySetInnerHTML`, `eval` and similar patterns.
