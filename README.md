@@ -80,7 +80,8 @@ Next.js  ->  FastAPI  ->  PostgreSQL
 - A Trusted Types policy runs in report only mode.
 - Request bodies over 10 KB are rejected
 - The API docs page can be turned off with `ENABLE_DOCS=false`. Turn it off on a live server.
-- Tests prove that users cannot read or change other users' deals and loads, and that every route needs a login
+- Tests prove that users cannot read or change other users' deals and loads, and that every route needs a login.
+- Unexpected errors return a generic message and an error id. The log keeps the error type and code lines, never the message or values. Validation errors do not repeat the input.
 
 ### Access and secrets
 
