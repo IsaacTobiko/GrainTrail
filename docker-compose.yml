@@ -5,27 +5,47 @@ services:
       POSTGRES_USER: graintrail
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the .env file}
       POSTGRES_DB: graintrail
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in the .env file}
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./docker/db-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U graintrail"]
       interval: 3s
       timeout: 3s
       retries: 10
 
+  migrate:
+    build: ./backend
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://graintrail:${POSTGRES_PASSWORD}@db:5432/graintrail
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in the .env file}
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    depends_on:
+      db:
+        condition: service_healthy
+
   api:
     build: ./backend
     environment:
-      DATABASE_URL: postgresql+psycopg://graintrail:${POSTGRES_PASSWORD}@db:5432/graintrail
-      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in a .env file next to docker-compose.yml}
+      DATABASE_URL: postgresql+psycopg://graintrail_app:${APP_DB_PASSWORD}@db:5432/graintrail
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in the .env file}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       SHOW_OTP_IN_LOGS: ${SHOW_OTP_IN_LOGS:-true}
       ENABLE_DOCS: ${ENABLE_DOCS:-true}
     ports:
       - "8000:8000"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     depends_on:
-      db:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
   web:
     build:
@@ -34,6 +54,10 @@ services:
         NEXT_PUBLIC_API_URL: http://localhost:8000
     ports:
       - "3000:3000"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     depends_on:
       - api
 

@@ -78,7 +78,7 @@ Next.js  ->  FastAPI  ->  PostgreSQL
 - CORS allows only the web app address.
 - The web app never renders raw HTML. A lint rule and the daily check block `dangerouslySetInnerHTML`, `eval` and similar patterns.
 - A Trusted Types policy runs in report only mode.
-- Request bodies over 10 KB are rejected
+- Request bodies over 10 KB are rejected.
 - The API docs page can be turned off with `ENABLE_DOCS=false`. Turn it off on a live server.
 - Tests prove that users cannot read or change other users' deals and loads, and that every route needs a login.
 - Unexpected errors return a generic message and an error id. The log keeps the error type and code lines, never the message or values. Validation errors do not repeat the input.
@@ -88,7 +88,9 @@ Next.js  ->  FastAPI  ->  PostgreSQL
 - Role checks on deals and loads.
 - Audit log: who did what and when. Entries are only added, never edited or deleted by the API.
 - `SECRET_KEY` must be at least 32 characters. The app will not start with a shorter key.
-- Docker requires `SECRET_KEY` and `POSTGRES_PASSWORD`. There are no default secret values.
+- Docker requires `SECRET_KEY`, `POSTGRES_PASSWORD` and `APP_DB_PASSWORD`. There are no default secret values.
+- Docker containers run as non-root users with all extra Linux capabilities dropped.
+- The API connects to PostgreSQL using a limited database user. It cannot create or drop tables or update or delete audit log entries. Migrations run separately using the database owner account.
 - Secrets are stored in environment files and must never be committed.
 - `.env.example` files contain configuration templates, not actual secrets.
 - The security check script scans tracked files for possible secret values.
@@ -174,8 +176,9 @@ cd GrainTrail
 Create the root `.env` file with secure random values:
 
 ```bash
-printf "SECRET_KEY=%s\nPOSTGRES_PASSWORD=%s\nCOOKIE_SECURE=false\n" \
+printf "SECRET_KEY=%s\nPOSTGRES_PASSWORD=%s\nAPP_DB_PASSWORD=%s\n" \
 "$(python3 -c 'import secrets; print(secrets.token_hex(32))')" \
+"$(python3 -c 'import secrets; print(secrets.token_hex(16))')" \
 "$(python3 -c 'import secrets; print(secrets.token_hex(16))')" > .env
 ```
 
